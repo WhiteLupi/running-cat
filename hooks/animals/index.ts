@@ -5,7 +5,7 @@ import { widthOf } from './pixels'
 import { spider, spiderBlack } from './spider'
 import type { Animal, Clip } from './types'
 
-export { HEIGHT } from './types'
+export { FRAME_MS, HEIGHT } from './types'
 
 // Every animal the stage can draw; the first is the default. A new one is a file
 // beside these and a line here.

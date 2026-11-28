@@ -112,6 +112,10 @@ Needs a Claude Code build with plugin hooks modules (2.1.289 or newer). Works in
 
 Then `/reload-plugins` or restart, and wait for Claude to think. The kitten will be there.
 
+## Known issues
+
+**The kitten has stripes in macOS Terminal.app.** It is not a tabby. Terminal.app borrows block characters from the font instead of drawing them itself, and the font leaves a sliver at the top of every line. We paint over most of it, but around ears, tails and tiny paws a thin line may survive. If it bugs you, try a terminal that draws block characters on its own, like Ghostty, kitty or WezTerm. The kitten approves of all three.
+
 ---
 
 *All numbers above were made up. The kitten is still cute. That part is real.*

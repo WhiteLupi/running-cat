@@ -1,6 +1,6 @@
 {
   "name": "running-cat",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "A kitten (or a duck, a jumping spider, or a frog that eats its fly) runs, thinks and types in place of the spinner, and names the tool in use",
   "author": { "name": "Katarzyna Walter" },
   "license": "MIT",

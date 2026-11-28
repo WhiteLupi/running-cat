@@ -1,9 +1,6 @@
 import { HEIGHT } from './types'
 import type { Frame, Row, Span } from './types'
 
-// The cat is plain text, drawn in the terminal's own color.
-export const plain = (rows: readonly string[]): Frame => rows.map(text => [{ text }])
-
 // A pixel grid: one string per pixel row, one letter per pixel, any letter
 // missing from the palette (`.`, space) left empty.
 export type Grid = readonly string[]
@@ -11,33 +8,35 @@ export type Grid = readonly string[]
 // Letter to color.
 export type Palette = Readonly<Record<string, string>>
 
-// Two pixel rows per terminal row: `▀` in the top pixel's color on the bottom's.
-export const halfBlocks = (grid: Grid, palette: Palette): Frame => {
-  const lines = grid.length % 2 ? ['', ...grid] : grid
-  const rows: Row[] = []
-  for (let y = 0; y < lines.length; y += 2) {
-    const top = lines[y]!
-    const bottom = lines[y + 1]!
-    const spans: Span[] = []
-    const push = (span: Span) => {
-      const last = spans.at(-1)
-      if (last && last.color === span.color && last.bg === span.bg) last.text += span.text
-      else spans.push(span)
-    }
-    for (let x = 0; x < Math.max(top.length, bottom.length); x++) {
-      const t = palette[top[x] ?? '.']
-      const b = palette[bottom[x] ?? '.']
-      if (!t && !b) push({ text: ' ' })
-      else if (!b) push({ text: '▀', color: t })
-      else if (!t) push({ text: '▄', color: b })
-      else if (t === b) push({ text: '█', color: t })
-      else push({ text: '▀', color: t, bg: b })
-    }
-    // Blank spans hold spaces only; one at the end is padding.
-    if (spans.at(-1)?.color === undefined) spans.pop()
-    rows.push(spans)
+export const INK = 'ink'
+
+export const QUADRANTS = ' ▗▖▄▝▐▞▟▘▚▌▙▀▜▛█'
+
+const tint = (color: string) => (color === INK ? {} : { color })
+
+const cell = ([tl, tr, bl, br]: readonly (string | undefined)[]): Span => {
+  if (tl && tl === tr) {
+    const bits = (bl === tl ? 0 : 2) | (br === tl ? 0 : 1)
+    const under = bits & 2 ? bl : bits ? br : undefined
+    return under ? { text: QUADRANTS[bits]!, color: under, bg: tl } : { text: QUADRANTS[bits]!, ...tint(tl), inverse: true }
   }
-  return rows
+  const color = [tl, tr, bl, br].find(Boolean)
+  if (!color) return { text: ' ' }
+  const bits = [tl, tr, bl, br].reduce((n, p, i) => (p ? n | (8 >> i) : n), 0)
+  return { text: QUADRANTS[bits]!, ...tint(color) }
+}
+
+const blank = (span: Span) => !span.color && !span.bg && !span.inverse && !span.text.trim()
+
+const merge = (cells: readonly Span[]): Row => {
+  const spans: Span[] = []
+  for (const c of cells) {
+    const last = spans.at(-1)
+    if (last && last.color === c.color && last.bg === c.bg && last.inverse === c.inverse) last.text += c.text
+    else spans.push({ ...c })
+  }
+  if (spans.length && blank(spans.at(-1)!)) spans.pop()
+  return spans
 }
 
 // Puts `right` beside `left`, both standing on the bottom row.
@@ -71,23 +70,39 @@ export const widthOf = (row: Row) => row.reduce((n, s) => n + s.text.length, 0)
 // Text written into a frame: on row `row`, from column `col`.
 export type Caption = { row: number; col: number; text: string }
 
-export const caption = (frame: Frame, { row, col, text }: Caption): Frame =>
-  frame.map((r, i) => (i === row ? [...r, { text: ' '.repeat(Math.max(0, col - widthOf(r))) + text }] : r))
+const paint = (grid: Grid, palette: Palette, across: 1 | 2, captions: readonly Caption[]): Frame => {
+  const lines = grid.length % 2 ? ['', ...grid] : grid
+  const width = Math.ceil(Math.max(0, ...lines.map(line => line.length)) / across)
+  const rows: Span[][] = []
+  for (let y = 0; y < lines.length; y += 2) {
+    const at = (dy: number, x: number) => palette[lines[y + dy]![x] ?? '.']
+    rows.push(
+      Array.from({ length: width }, (_, c) => {
+        const [l, r] = [c * across, c * across + across - 1]
+        return cell([at(0, l), at(0, r), at(1, l), at(1, r)])
+      }),
+    )
+  }
+  for (const { row, col, text } of captions) {
+    const cells = rows[row]
+    if (!cells) continue
+    while (cells.length < col) cells.push({ text: ' ' })
+    ;[...text].forEach((ch, i) => (cells[col + i] = { text: ch }))
+  }
+  return rows.map(merge)
+}
 
-// Paints grids in `palette`; each frame keeps a twin painted through `shut`, which
-// `blink` hands back for the frame itself.
+// Paints grids in `palette`, `across` pixels to a column; each frame keeps a twin
+// painted through `shut`, which `blink` hands back for the frame itself.
 export const drawer = (
   palette: Palette,
   shut: (grid: Grid) => Grid,
-): { draw: (grid: Grid, text?: Caption) => Frame; blink: (frame: Frame) => Frame } => {
+  across: 1 | 2 = 1,
+): { draw: (grid: Grid, ...captions: Caption[]) => Frame; blink: (frame: Frame) => Frame } => {
   const twins = new Map<Frame, Frame>()
-  const draw = (grid: Grid, text?: Caption): Frame => {
-    const paint = (g: Grid) => {
-      const frame = halfBlocks(g, palette)
-      return text ? caption(frame, text) : frame
-    }
-    const open = paint(grid)
-    twins.set(open, paint(shut(grid)))
+  const draw = (grid: Grid, ...captions: Caption[]): Frame => {
+    const open = paint(grid, palette, across, captions)
+    twins.set(open, paint(shut(grid), palette, across, captions))
     return open
   }
   return { draw, blink: (frame: Frame) => twins.get(frame) ?? frame }
