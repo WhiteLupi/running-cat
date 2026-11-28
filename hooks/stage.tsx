@@ -1,5 +1,5 @@
 import type { ClientModule, RenderPropsOf } from 'claude-code'
-import { HEIGHT, animalNamed, widthOfAnimal } from './animals'
+import { FRAME_MS, HEIGHT, animalNamed, widthOfAnimal } from './animals'
 import { FLY_EATEN } from './animals/props'
 import type { Animal, Clip, Frame, Row } from './animals/types'
 
@@ -11,7 +11,6 @@ type Props = { mode: Mode; word: string; animal: string; fly?: boolean }
 type Memory = { mood: Mood; since: number; x: number; jumpUntil: number }
 type State = { tick: number; props: Props; memory: Memory }
 
-const FRAME_MS = 140
 const HOLD_TICKS = Math.round(3000 / FRAME_MS)
 const JUMP_TICKS = 4
 const BLINK_TICKS = Math.round(3500 / FRAME_MS)
@@ -137,7 +136,7 @@ const Stage: ClientModule<Props, State> = (props, surface) => {
         <Text key={String(i)} wrap="truncate">
           {pad}
           {row.map((span, j) => (
-            <Text key={String(j)} color={span.color} backgroundColor={span.bg}>{span.text}</Text>
+            <Text key={String(j)} color={span.color} backgroundColor={span.bg} inverse={span.inverse}>{span.text}</Text>
           ))}
         </Text>
       ))}

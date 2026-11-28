@@ -1,11 +1,13 @@
 // A run of text in one color; a color is a theme key or a raw color.
-export type Span = { text: string; color?: string; bg?: string }
+export type Span = { text: string; color?: string; bg?: string; inverse?: boolean }
 
 // One row of a frame; a span with no color is drawn in the default one.
 export type Row = readonly Span[]
 
 // Rows the stage gives an animal; every frame stands on the bottom one.
 export const HEIGHT = 6
+
+export const FRAME_MS = 140
 
 // One frame of a sprite: rows top to bottom, at most HEIGHT of them.
 export type Frame = readonly Row[]

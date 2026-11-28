@@ -1,10 +1,11 @@
 // Draws an animal's README picture from its real frames: `bun scripts/svg.ts frog > assets/frog.svg`.
-import { ANIMALS, widthOfAnimal } from '../hooks/animals'
+import { ANIMALS, FRAME_MS, widthOfAnimal } from '../hooks/animals'
+import { QUADRANTS } from '../hooks/animals/pixels'
 import type { Animal, Clip, Frame } from '../hooks/animals/types'
 
 const PIXEL = 8
+const TEXT_FILL = '#fff'
 const COLUMNS = 64
-const FRAME_MS = 140
 
 // The story the picture tells: each clip played for so many ticks, one after another.
 const story = (animal: Animal): [Clip, number][] => {
@@ -27,24 +28,28 @@ const group = (id: number, frame: Frame) => {
   const pad = 6 - frame.length
   frame.forEach((row, r) => {
     let col = 0
-    for (const { text, color, bg } of row)
+    for (const { text, color = TEXT_FILL, bg, inverse } of row)
       for (const ch of text) {
         const y = (pad + r) * 2
-        const [top, bottom] = ch === '█' ? [color, color] : ch === '▀' ? [color, bg] : ch === '▄' ? [undefined, color] : []
-        if (ch !== ' ' && !'█▀▄'.includes(ch)) texts.push(`<text x="${col * PIXEL + 4}" y="${y * PIXEL + 12}">${ch}</text>`)
-        if (top) pixels.set(`${y},${col}`, top)
-        if (bottom) pixels.set(`${y + 1},${col}`, bottom)
+        const bits = QUADRANTS.indexOf(ch)
+        if (bits < 0) texts.push(`<text x="${col * PIXEL + 4}" y="${y * PIXEL + 12}">${ch}</text>`)
+        const [on, off] = inverse ? [bg, color] : [color, bg]
+        if (bits >= 0)
+          [8, 4, 2, 1].forEach((bit, i) => {
+            const fill = bits & bit ? on : off
+            if (fill) pixels.set(`${y + (i >> 1)},${col * 2 + (i & 1)}`, fill)
+          })
         col++
       }
   })
   const rects: string[] = []
   for (let y = 0; y < 12; y++)
-    for (let x = 0; x < COLUMNS * 2; x++) {
+    for (let x = 0; x < COLUMNS * 4; x++) {
       const color = pixels.get(`${y},${x}`)
       if (!color) continue
       let end = x
       while (pixels.get(`${y},${end + 1}`) === color) end++
-      rects.push(`<rect x="${x * PIXEL}" y="${y * PIXEL}" width="${(end - x + 1) * PIXEL}" height="${PIXEL}" fill="${color}"/>`)
+      rects.push(`<rect x="${(x * PIXEL) / 2}" y="${y * PIXEL}" width="${((end - x + 1) * PIXEL) / 2}" height="${PIXEL}" fill="${color}"/>`)
       x = end
     }
   return `<g id="f${id}">${rects.join('')}${texts.join('')}</g>`
@@ -77,7 +82,7 @@ const svg = (animal: Animal, alt: string) => {
     '<style>',
     `.k{opacity:0;animation:k ${total}ms step-end infinite}`,
     `@keyframes k{0%{opacity:1}${shown}%{opacity:0}100%{opacity:0}}`,
-    'text{font:bold 15px ui-monospace,SFMono-Regular,Menlo,monospace;fill:#fff;text-anchor:middle}',
+    `text{font:bold 15px ui-monospace,SFMono-Regular,Menlo,monospace;fill:${TEXT_FILL};text-anchor:middle}`,
     '@media (prefers-reduced-motion:reduce){.k{animation:none}.still{opacity:1}}',
     '</style>',
     '<defs>',
